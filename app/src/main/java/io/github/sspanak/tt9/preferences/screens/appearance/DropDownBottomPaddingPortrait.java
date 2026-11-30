@@ -13,7 +13,11 @@ import io.github.sspanak.tt9.util.sys.DeviceInfo;
 public class DropDownBottomPaddingPortrait extends EnhancedDropDownPreference implements ItemLayoutChangeReactive {
 	public static final String NAME = "pref_bottom_padding_portrait";
 	private static final int DEFAULT_API_35 = 48;
-	public static final int DEFAULT = DeviceInfo.AT_LEAST_ANDROID_15 ? DEFAULT_API_35 : 0;
+	/**
+	 * KT9 fork: not used on the TCL T440 (Dumbphone 3): BaseMainLayout always pads the keyboard by the
+	 * soft-key bar's height there and keeps that space transparent, so the bar shows below the strip.
+	 */
+	public static final int DEFAULT = DeviceInfo.AT_LEAST_ANDROID_15 && !DeviceInfo.IS_TCL_T440 ? DEFAULT_API_35 : 0;
 
 	public DropDownBottomPaddingPortrait(@NonNull Context context) { super(context); }
 	public DropDownBottomPaddingPortrait(@NonNull Context context, @Nullable AttributeSet attrs) { super(context, attrs); }
