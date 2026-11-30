@@ -42,6 +42,9 @@ import io.github.sspanak.tt9.util.sys.DeviceInfo;
 abstract public class BaseMainLayout {
 	private int lastLandscapeBottomInset = -1;
 
+	/** KT9 fork: height of the TCL T440's soft-key bar (y 290-320 on its 240x320 screen), measured. */
+	private static final int T440_SOFT_KEY_BAR_PX = 30;
+
 	protected final TraditionalT9 tt9;
 	private final int xml;
 
@@ -90,6 +93,13 @@ abstract public class BaseMainLayout {
 				.build();
 			view = View.inflate(themedContext, xml, null);
 			view.setOnApplyWindowInsetsListener(this::onApplyInsets);
+			// KT9 fork: on the TCL T440 (Dumbphone 3) the keyboard sits in the soft-key bar's space at
+			// the bottom of the screen (see DropDownBottomPaddingPortrait.DEFAULT). The status strip alone
+			// is shorter than that space and left a band of the bar showing between the app and the
+			// strip; filling the whole bar makes the keyboard flush with the bottom of the app.
+			if (DeviceInfo.IS_TCL_T440) {
+				view.setMinimumHeight(T440_SOFT_KEY_BAR_PX);
+			}
 		}
 
 		return view;
