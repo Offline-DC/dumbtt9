@@ -70,7 +70,9 @@ public class TraditionalT9 extends PremiumHandler {
 		// top of the keyboard, so the app draws its content — and its own bottom margin — down behind our
 		// opaque keyboard, hiding the strip. contentTopInsets is measured from the top of the IME window;
 		// a larger value means the app may extend that many px into the keyboard's top edge.
-		if (shouldBeVisible()) {
+		// Not on the TCL T440 (Dumbphone 3): there the strip sits flush below the app (see
+		// DropDownBottomPaddingPortrait.DEFAULT), so these px would only hide the bottom of a text box.
+		if (shouldBeVisible() && !DeviceInfo.IS_TCL_T440) {
 			outInsets.contentTopInsets = outInsets.visibleTopInsets + APP_GAP_COVER_PX;
 		}
 	}

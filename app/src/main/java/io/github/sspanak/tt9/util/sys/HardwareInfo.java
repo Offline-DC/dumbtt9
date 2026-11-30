@@ -21,6 +21,13 @@ public class HardwareInfo {
 	public static final boolean IS_TCL_FLIP = Build.MANUFACTURER.equalsIgnoreCase("TCL") && (Build.DEVICE.toLowerCase().contains("flip") || Build.MODEL.toUpperCase().startsWith("4058"));
 
 	/**
+	 * KT9 fork: the TCL Flip 4 / Go Flip 5G that Dumbphone 3 runs on (Android 16, 240x320). T440R
+	 * is what our own test units report, T440U is TCL's DP3 factory units; both are the same phone
+	 * (the launcher treats them the same, see its DeviceChrome).
+	 */
+	public static final boolean IS_TCL_T440 = Build.MODEL.equalsIgnoreCase("T440R") || Build.MODEL.equalsIgnoreCase("T440U");
+
+	/**
 	 * KT9 fork: the HIT QWERTY slider family (MT6739, Android 8.1).
 	 *
 	 * Reported identically across all three properties on the units we have -- brand, model and
