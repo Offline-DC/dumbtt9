@@ -42,7 +42,12 @@ import io.github.sspanak.tt9.util.sys.DeviceInfo;
 abstract public class BaseMainLayout {
 	private int lastLandscapeBottomInset = -1;
 
-	/** KT9 fork: height of the TCL T440's soft-key bar (y 290-320 on its 240x320 screen), measured. */
+	/**
+	 * KT9 fork: height of the TCL T440's soft-key bar (y 290-320 on its 240x320 screen), measured.
+	 * On the T440 (Dumbphone 3) the keyboard window keeps this much empty, TRANSPARENT space under
+	 * the strip, so the soft-key bar (a View at the bottom of the app's own window, drawn by TCL's
+	 * DecorView) shows through below the keyboard instead of being covered by it.
+	 */
 	private static final int T440_SOFT_KEY_BAR_PX = 30;
 
 	protected final TraditionalT9 tt9;
@@ -93,13 +98,6 @@ abstract public class BaseMainLayout {
 				.build();
 			view = View.inflate(themedContext, xml, null);
 			view.setOnApplyWindowInsetsListener(this::onApplyInsets);
-			// KT9 fork: on the TCL T440 (Dumbphone 3) the keyboard sits in the soft-key bar's space at
-			// the bottom of the screen (see DropDownBottomPaddingPortrait.DEFAULT). The status strip alone
-			// is shorter than that space and left a band of the bar showing between the app and the
-			// strip; filling the whole bar makes the keyboard flush with the bottom of the app.
-			if (DeviceInfo.IS_TCL_T440) {
-				view.setMinimumHeight(T440_SOFT_KEY_BAR_PX);
-			}
 		}
 
 		return view;
@@ -136,6 +134,10 @@ abstract public class BaseMainLayout {
 			bottomPadding = tt9.getSettings().getBottomPaddingPortraitPx();
 		}
 
+		if (DeviceInfo.IS_TCL_T440) {
+			bottomPadding = T440_SOFT_KEY_BAR_PX;
+		}
+
 		v.setPadding(insets.left, 0, insets.right, bottomPadding);
 	}
 
@@ -155,6 +157,10 @@ abstract public class BaseMainLayout {
 			bottomPadding = lastLandscapeBottomInset >= 0 ? lastLandscapeBottomInset : view.getPaddingBottom();
 		} else {
 			bottomPadding = tt9.getSettings().getBottomPaddingPortraitPx();
+		}
+
+		if (DeviceInfo.IS_TCL_T440) {
+			bottomPadding = T440_SOFT_KEY_BAR_PX;
 		}
 
 		view.setPadding(view.getPaddingLeft(), 0, view.getPaddingRight(), bottomPadding);
@@ -310,7 +316,8 @@ abstract public class BaseMainLayout {
 		boolean yes = shouldEnableBackgroundBlending();
 
 		// super wrapper of everything
-		view.setBackgroundColor(yes ? tt9.getSettings().getKeyboardBackground() | 0xFF000000 : Color.TRANSPARENT);
+		// KT9 fork: never on the T440, whose bottom padding must stay see-through (T440_SOFT_KEY_BAR_PX).
+		view.setBackgroundColor(yes && !DeviceInfo.IS_TCL_T440 ? tt9.getSettings().getKeyboardBackground() | 0xFF000000 : Color.TRANSPARENT);
 
 		// top separator
 		final int separatorVisibility = yes ? View.VISIBLE : View.GONE;

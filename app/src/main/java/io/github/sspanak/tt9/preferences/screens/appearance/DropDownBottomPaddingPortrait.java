@@ -14,11 +14,8 @@ public class DropDownBottomPaddingPortrait extends EnhancedDropDownPreference im
 	public static final String NAME = "pref_bottom_padding_portrait";
 	private static final int DEFAULT_API_35 = 48;
 	/**
-	 * KT9 fork: 0 on the TCL T440 (Dumbphone 3). Its soft-key bar is 30px of transparent space at the
-	 * bottom of the screen; apps lay out down to its top edge and, being edge-to-edge on Android 16,
-	 * don't move up for the keyboard. The default 48dp (30px there) stacked the status strip ON TOP
-	 * of that space, so it covered the bottom of the app's text box (TCL issue 12: Messages). With 0
-	 * the strip sits in the soft-key bar's space instead, flush with the app and covering nothing.
+	 * KT9 fork: not used on the TCL T440 (Dumbphone 3): BaseMainLayout always pads the keyboard by the
+	 * soft-key bar's height there and keeps that space transparent, so the bar shows below the strip.
 	 */
 	public static final int DEFAULT = DeviceInfo.AT_LEAST_ANDROID_15 && !DeviceInfo.IS_TCL_T440 ? DEFAULT_API_35 : 0;
 
