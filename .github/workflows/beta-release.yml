@@ -95,9 +95,20 @@ jobs:
           prerelease: true
           # The launcher's UpdateChecker.parseRelease reads `version_code=<int>`
           # from this body to decide whether a newer build is available.
+          #
+          # rollout_percent=100: a beta build reaches every beta tester on its
+          # own. Launchers with staged rollouts (RolloutBucket.kt in the
+          # launcher repo, from build 803) read a MISSING line as 0% and skip
+          # the release, keyboard included: v1.5-beta1 shipped without it, and
+          # no phone on launcher 803 was offered it until the line was added by
+          # hand. Same default as the launcher's own beta-release.yml (owner,
+          # 2026-12-07: beta 100, stable 5). To stage a build, edit this line on
+          # the published release; 0 stops it. Launchers from before rollouts
+          # ignore the line and take every release.
           body: |
             version_code=${{ steps.version.outputs.code }}
             sha256=${{ steps.apk.outputs.sha256 }}
+            rollout_percent=100
 
             Beta build of the Dumb TT9 keyboard. Opt into beta-tester mode on the launcher (long-press "updates" in All Apps) to receive it.
           files: dumb-tt9-beta.apk

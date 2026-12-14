@@ -86,9 +86,20 @@ jobs:
           tag_name: ${{ github.ref_name }}
           name: ${{ github.ref_name }}
           prerelease: false
+          # rollout_percent=5: a stable release reaches 5% of phones on its own.
+          # Launchers with staged rollouts (RolloutBucket.kt in the launcher
+          # repo, from build 803) read a MISSING line as 0% and skip the release
+          # for good, so it must always be written. 5 is the launcher's own
+          # stable default (owner, 2026-12-07). Unlike a launcher release, the
+          # updates screen never offers a keyboard release to phones outside
+          # the rollout: the keyboard only reaches users as a notification. So
+          # the other 95% get this build only when this line is raised on the
+          # published release (25, then 100); 0 stops it. Launchers from before
+          # rollouts ignore the line and take every release.
           body: |
             version_code=${{ steps.version.outputs.code }}
             sha256=${{ steps.apk.outputs.sha256 }}
+            rollout_percent=5
 
             Dumb TT9 keyboard (stable).
           files: dumb-tt9.apk
