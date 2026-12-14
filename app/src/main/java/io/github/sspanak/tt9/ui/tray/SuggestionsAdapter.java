@@ -4,6 +4,7 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Color;
 import android.text.SpannableString;
+import android.text.TextUtils;
 import android.text.style.RelativeSizeSpan;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -118,7 +119,19 @@ public class SuggestionsAdapter extends RecyclerView.Adapter<SuggestionsAdapter.
 		// the edge); single letters and the punctuation grid stay full size.
 		float sizeScale = wordMode ? textSize * 0.9f : textSize;
 		scaledText.setSpan(new RelativeSizeSpan(sizeScale), 0, scaledText.length(), 0);
+		// KT9 fork: a reused cell must be measured again when its text changes. The text box fills its
+		// cell (layout_width match_parent, see the item style), so TextView.setText() sees a fixed width
+		// and redraws inside it WITHOUT asking for a new layout, and the RecyclerView keeps the cell's
+		// old measurement. A cell reused from a wide suggestion then stayed wide: in the emoji row, an
+		// emoji drawn in a cell left over from a phiz face got the face's width (37 px emoji in 51-69 px
+		// cells, measured on the TCL Flip 2), spacing the row out and pushing emoji off the screen.
+		// Only a CHANGED text asks for a layout. Moving the highlight rebinds the same text, and
+		// re-laying the row on every move is what made the cells jump (see the layout params above).
+		final boolean textChanged = !TextUtils.equals(holder.suggestionItem.getText(), scaledText);
 		holder.suggestionItem.setText(scaledText);
+		if (textChanged) {
+			holder.suggestionItem.requestLayout();
+		}
 
 		holder.suggestionItem.setTag(position);
 		holder.suggestionItem.setTextColor(selectedIndex == position ? colorHighlight : colorDefault);
