@@ -44,7 +44,8 @@ public class CmdSuggestionNext implements Command {
 
 		// KT9 fork: in the punctuation grid, navigating only highlights the character — it is NOT
 		// previewed in the text field. It gets inserted only when the user presses Enter/OK.
-		if (tt9.getInputMode().isPunctuationPanelShown()) {
+		// The same goes for ABC's emoji row (see StarKey and SuggestionHandler.handleSuggestions).
+		if (tt9.getInputMode().isPunctuationPanelShown() || tt9.getInputMode().isEmojiPanelShown()) {
 			return;
 		}
 

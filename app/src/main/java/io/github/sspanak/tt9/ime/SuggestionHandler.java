@@ -191,7 +191,10 @@ abstract public class SuggestionHandler extends TypingHandler {
 			// or highlight the stem, when filtering
 			trimmedWord = suggestionOps.getCurrent(mLanguage, mInputMode.getSequenceLength());
 			// KT9 fork: don't preview the punctuation grid character in the field; it inserts only on Enter.
-			if (!mInputMode.isPunctuationPanelShown()) {
+			// ABC's emoji row (see StarKey) is opened from that panel and works the same way. A preview
+			// there would also break back: back commits the preview and then deletes one character, which
+			// would leave part of a face, such as "(◦)" of "(◦)>".
+			if (!mInputMode.isPunctuationPanelShown() && !mInputMode.isEmojiPanelShown()) {
 				appHacks.setComposingTextWithHighlightedStem(trimmedWord, mInputMode.getWordStem(), mInputMode.isStemFilterFuzzy());
 			}
 		}
@@ -284,7 +287,10 @@ abstract public class SuggestionHandler extends TypingHandler {
 	// (voice uses the status-bar message, not this strip). In ABC (en/En/EN) and 123 it is hidden and the mode
 	// label shows instead. Kept as one helper so handleSuggestions and handleGuesses agree.
 	private boolean shouldHideSuggestionStrip() {
-		return (InputModeKind.isABC(mInputMode) || InputModeKind.isNumeric(mInputMode)) && !mInputMode.isPunctuationPanelShown();
+		// ABC's emoji row (see StarKey) shows the strip too: it is the row.
+		return (InputModeKind.isABC(mInputMode) || InputModeKind.isNumeric(mInputMode))
+			&& !mInputMode.isPunctuationPanelShown()
+			&& !mInputMode.isEmojiPanelShown();
 	}
 
 
