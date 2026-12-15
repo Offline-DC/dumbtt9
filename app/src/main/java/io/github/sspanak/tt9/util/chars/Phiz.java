@@ -17,19 +17,28 @@ import java.util.function.Predicate;
  * rows packed to the screen width still put the stock emoji four presses away, and pressing "*"
  * again and again to browse felt wrong. A row that scrolls has neither problem.
  *
- * The faces are kept exactly as they were sent, so the shrug has no backslash on purpose. The two
- * faces with tilted eyes put a combining accent (U+0300 grave, U+0301 acute) on a bullet; those are
- * written as escapes, because an invisible combining mark in a literal is easy to lose or reorder
- * in an editor without anyone noticing.
+ * The faces are kept exactly as they were sent. Three were revised on 15 Dec, after the first beta:
+ * the duck's eye is now U+25E6 (white bullet), smaller than the U+25CB circle it first had; the
+ * shrug is ¯\(ツ)/¯, both arms and no underscores, on purpose (the first version had lost its left
+ * arm); and the last face is now the snake hieroglyph U+13199, replacing ᓚᘏᗢ (Canadian
+ * syllabics), which took far too long to recognise. The snake needs a font with Egyptian
+ * hieroglyphs (Android ships Noto Sans Egyptian Hieroglyphs; the HIT has it); on a phone without
+ * one, canDraw() drops it rather than showing an empty box.
+ *
+ * The snake is written as an escape: it lies outside the Basic Multilingual Plane, many editor
+ * fonts have no glyph for it, and a literal then shows as an empty box that is easy to mistake for
+ * damage. The two faces with tilted eyes put a combining accent (U+0300 grave, U+0301 acute) on a
+ * bullet; those are escapes too, because an invisible combining mark in a literal is easy to lose
+ * or reorder in an editor without anyone noticing.
  *
  * This lives in its own class, not in Emoji, so it can be unit-tested on the JVM. Loading Emoji
  * runs Punctuation's static setup, which creates a Paint, and Paint is only a stub there.
  */
 final class Phiz {
 	static final ArrayList<String> FACES = new ArrayList<>(Arrays.asList(
-		"(○)>", "☻", "<3", "★",
-		">ᴗ<", "¯_(ツ)_/¯", "(•̀ᴗ•́)", "⚞^. .^⚟",
-		">))))(ᐷ", ",’: )", "(  •̀⤙•́  )", "ᓚᘏᗢ"
+		"(◦)>", "☻", "<3", "★",
+		">ᴗ<", "¯\\(ツ)/¯", "(•̀ᴗ•́)", "⚞^. .^⚟",
+		">))))(ᐷ", ",’: )", "(  •̀⤙•́  )", "\uD80C\uDD99" // the last is 𓆙, the snake
 	));
 
 	private Phiz() {}

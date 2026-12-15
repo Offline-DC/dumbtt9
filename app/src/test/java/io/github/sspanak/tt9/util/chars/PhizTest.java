@@ -17,10 +17,13 @@ import java.util.function.Predicate;
  * JVM), so the row is built from the same groups by hand.
  */
 public class PhizTest {
+	/** 𓆙, U+13199: one character, but two Java chars (a surrogate pair). */
+	private static final String SNAKE = "\uD80C\uDD99";
+
 	private static final List<String> FACES_AS_SENT = Arrays.asList(
-		"(○)>", "☻", "<3", "★",
-		">ᴗ<", "¯_(ツ)_/¯", "(•̀ᴗ•́)", "⚞^. .^⚟",
-		">))))(ᐷ", ",’: )", "(  •̀⤙•́  )", "ᓚᘏᗢ"
+		"(◦)>", "☻", "<3", "★",
+		">ᴗ<", "¯\\(ツ)/¯", "(•̀ᴗ•́)", "⚞^. .^⚟",
+		">))))(ᐷ", ",’: )", "(  •̀⤙•́  )", SNAKE
 	);
 
 	private static final List<String> SOME_STOCK_EMOJI = Arrays.asList("🙂", "😀", "🤣");
@@ -54,7 +57,7 @@ public class PhizTest {
 		assertEquals(13, row.size());
 		assertFalse(row.contains("(  •̀⤙•́  )"));
 		assertFalse(row.contains("😀"));
-		assertEquals("(○)>", row.get(0));
+		assertEquals("(◦)>", row.get(0));
 		assertEquals("🙂", row.get(11));
 	}
 
@@ -66,8 +69,14 @@ public class PhizTest {
 
 	@Test public void wholeStringCheck_wouldHaveDroppedTheMultiCharacterFaces() {
 		// The reason Phiz.canDraw exists: upstream's whole-string check rejects these.
-		assertFalse(SINGLE_CHARACTERS_ONLY.test("(○)>"));
-		assertFalse(SINGLE_CHARACTERS_ONLY.test("ᓚᘏᗢ"));
+		assertFalse(SINGLE_CHARACTERS_ONLY.test("(◦)>"));
+		assertFalse(SINGLE_CHARACTERS_ONLY.test("¯\\(ツ)/¯"));
+	}
+
+	@Test public void theSnake_isCheckedAsOneCharacter_notAsTwoHalves() {
+		// Only the whole snake has a glyph; either half of its surrogate pair on its own does not.
+		assertTrue(Phiz.canDraw(SNAKE, s -> s.equals(SNAKE)));
+		assertFalse(Phiz.canDraw(SNAKE, s -> false));
 	}
 
 	@Test public void spacesAndCombiningAccents_areNotChecked() {
@@ -80,9 +89,14 @@ public class PhizTest {
 
 	@Test public void containsOnlyThePhizFaces() {
 		assertTrue(Phiz.contains("<3"));
-		assertTrue(Phiz.contains("¯_(ツ)_/¯"));
+		assertTrue(Phiz.contains("¯\\(ツ)/¯"));
+		assertTrue(Phiz.contains(SNAKE));
 		assertFalse(Phiz.contains("🙂"));
 		assertFalse(Phiz.contains(":)"));
 		assertFalse(Phiz.contains("¯\\_(ツ)_/¯"));
+		// the versions replaced on 15 Dec
+		assertFalse(Phiz.contains("(○)>"));
+		assertFalse(Phiz.contains("¯_(ツ)_/¯"));
+		assertFalse(Phiz.contains("ᓚᘏᗢ"));
 	}
 }

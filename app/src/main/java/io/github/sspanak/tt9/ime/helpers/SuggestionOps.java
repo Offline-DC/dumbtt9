@@ -277,7 +277,7 @@ public class SuggestionOps {
 
 		// KT9 fork: never cut a phiz face short. The cut is for words: it previews as many letters as
 		// keys were pressed. An emoji row's "length" is only the number of "*" presses, so a face on
-		// the first emoji row was cut to two characters, "(○)>" to "(○". OK still typed the whole
+		// the first emoji row was cut to two characters, "(○)>" (the duck's first version) to "(○". OK still typed the whole
 		// face, because it commits the suggestion itself, but anything that commits the preview
 		// instead (the next key press, or an app taking the text without OK) typed the cut one.
 		// Stock emoji never hit this: they are one or two code points, and an emoji row is always at
