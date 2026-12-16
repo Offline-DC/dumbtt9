@@ -3,7 +3,9 @@ package io.github.sspanak.tt9.ui.tray;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Color;
+import android.graphics.Typeface;
 import android.text.SpannableString;
+import android.text.TextUtils;
 import android.text.style.RelativeSizeSpan;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -15,6 +17,8 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import java.util.List;
 import java.util.function.Consumer;
+
+import io.github.sspanak.tt9.util.chars.Characters;
 
 public class SuggestionsAdapter extends RecyclerView.Adapter<SuggestionsAdapter.ViewHolder> {
 	private final Consumer<Integer> onItemClick;
@@ -118,7 +122,31 @@ public class SuggestionsAdapter extends RecyclerView.Adapter<SuggestionsAdapter.
 		// the edge); single letters and the punctuation grid stay full size.
 		float sizeScale = wordMode ? textSize * 0.9f : textSize;
 		scaledText.setSpan(new RelativeSizeSpan(sizeScale), 0, scaledText.length(), 0);
+		// KT9 fork: a phiz face is drawn in the phone's own font, everything else in the brand font.
+		// In Helvetica Now (the item style's font, a heavy weight) the shrug ¯\(ツ)/¯ lost its arms on
+		// the TCL Flip 2: the macron sits on the very top of the backslash and the slash, so "¯\" and
+		// "/¯" each read as one odd stroke. The same face in the message box, in the phone's font,
+		// looked right, and that is also the text that gets sent, so the row now shows the faces the
+		// way they will look once typed. Rejected: changing the face itself (the owner wants it
+		// exactly as given), extra letter spacing (still Helvetica's macron, and every face gets
+		// wider on a 240 px screen), and the phone's font for the whole row (words and punctuation
+		// keep the brand look). The font is set before the text so a cell that wraps its content is
+		// measured with the font it is drawn in; a reused cell switching between a face and a word
+		// also changes text, so it is re-measured below.
+		holder.suggestionItem.setTypeface(Characters.isPhiz(raw) ? Typeface.DEFAULT : holder.brandFont);
+		// KT9 fork: a reused cell must be measured again when its text changes. The text box fills its
+		// cell (layout_width match_parent, see the item style), so TextView.setText() sees a fixed width
+		// and redraws inside it WITHOUT asking for a new layout, and the RecyclerView keeps the cell's
+		// old measurement. A cell reused from a wide suggestion then stayed wide: in the emoji row, an
+		// emoji drawn in a cell left over from a phiz face got the face's width (37 px emoji in 51-69 px
+		// cells, measured on the TCL Flip 2), spacing the row out and pushing emoji off the screen.
+		// Only a CHANGED text asks for a layout. Moving the highlight rebinds the same text, and
+		// re-laying the row on every move is what made the cells jump (see the layout params above).
+		final boolean textChanged = !TextUtils.equals(holder.suggestionItem.getText(), scaledText);
 		holder.suggestionItem.setText(scaledText);
+		if (textChanged) {
+			holder.suggestionItem.requestLayout();
+		}
 
 		holder.suggestionItem.setTag(position);
 		holder.suggestionItem.setTextColor(selectedIndex == position ? colorHighlight : colorDefault);
@@ -172,10 +200,13 @@ public class SuggestionsAdapter extends RecyclerView.Adapter<SuggestionsAdapter.
 
 	public class ViewHolder extends RecyclerView.ViewHolder {
 		final TextView suggestionItem;
+		/** KT9 fork: the item style's font, kept so a cell can switch back after showing a face. */
+		final Typeface brandFont;
 
 		ViewHolder(View itemView) {
 			super(itemView);
 			suggestionItem = itemView.findViewById(textViewResourceId);
+			brandFont = suggestionItem.getTypeface();
 		}
 	}
 }

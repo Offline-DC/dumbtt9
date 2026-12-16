@@ -277,6 +277,19 @@ class ModeWords extends ModeCheonjiin {
 			return true;
 		}
 
+		// KT9 fork: a phiz face is never a stem, the same as an emoji. Moving along the emoji row makes
+		// the highlighted item the stem (CmdSuggestionNext). For an emoji, getDigitSequenceForWord()
+		// below throws, so nothing changes and the keyboard still knows it is in the emoji row. A face
+		// made of characters the language has keys for (such as "<3", a face until 16 Dec) does NOT
+		// throw, and its digit sequence replaced the emoji row's: on the TCL Flip 2, scrolling past
+		// "<3" and pressing "*" added punctuation to "<3" as if it were a word. Refusing it here,
+		// exactly as the catch below refuses an emoji, keeps the row's sequence intact.
+		if (Characters.isPhiz(newStem)) {
+			isStemFuzzy = false;
+			stem = "";
+			return false;
+		}
+
 		try {
 			digitSequence = Characters.getWhitespaces(language).contains(newStem) ? seq.CHARS_0_SEQUENCE : language.getDigitSequenceForWord(newStem);
 			isStemFuzzy = !exact;
@@ -440,6 +453,16 @@ class ModeWords extends ModeCheonjiin {
 			endRecomposing();
 		}
 		stem = "";
+
+		// KT9 fork: a phiz face is picked from an emoji row, so like an emoji it is never a word to
+		// learn. The checks below were written for emoji, which isGraphic() always catches. A face
+		// such as ">))))(ᐷ" is mostly ASCII and is not "graphic", so it relies on the
+		// language's isValidWord() to stop it, and that depends on each language's alphabet. If one
+		// let a face through, every pick would run a dictionary lookup that cannot succeed. Skipping
+		// them by name settles it for every language.
+		if (Characters.isPhiz(currentWord)) {
+			return;
+		}
 
 		if (currentWord.isEmpty() || !language.isValidWord(currentWord)) {
 			Logger.i(LOG_TAG, "Current word is empty or invalid. Nothing to accept.");

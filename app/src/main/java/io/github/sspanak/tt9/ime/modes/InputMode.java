@@ -176,6 +176,15 @@ abstract public class InputMode {
 		return digitSequence.equals(seq.CHARS_1_SEQUENCE) || digitSequence.equals(seq.CHARS_GROUP_1_SEQUENCE);
 	}
 
+	// KT9 fork: ABC's emoji row, opened by a second "*" (see StarKey). Only ABC has one. T9's emoji
+	// row is an ordinary suggestion list that its own key-1 handling loads, so T9 keeps "false" here
+	// and is not touched by anything that checks this.
+	public boolean isEmojiPanelShown() { return false; }
+
+	// KT9 fork: opens ABC's emoji row. "false" means this mode has none, or emoji are switched off,
+	// and the caller falls back to what "*" did before.
+	public boolean showEmojiPanel() { return false; }
+
 	public int getFirstKey() { return digitSequence.isEmpty() ? -1 : digitSequence.charAt(0) - '0'; }
 	public int getSequenceLength() { return digitSequence.length(); } // The number of key presses for the current word.
 	public int getAutoAcceptTimeout() { return autoAcceptTimeout; }

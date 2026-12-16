@@ -18,6 +18,7 @@ import io.github.sspanak.tt9.ime.helpers.CursorOps;
 import io.github.sspanak.tt9.ime.helpers.InputConnectionAsync;
 import io.github.sspanak.tt9.ime.helpers.InputModeValidator;
 import io.github.sspanak.tt9.ime.helpers.Key;
+import io.github.sspanak.tt9.ime.helpers.StarKey;
 import io.github.sspanak.tt9.ime.helpers.SuggestionOps;
 import io.github.sspanak.tt9.ime.helpers.TextField;
 import io.github.sspanak.tt9.ime.helpers.TextSelection;
@@ -368,7 +369,19 @@ public abstract class TypingHandler extends KeyPadHandler {
 				if (cameFromNumeric) {
 					setInputMode(InputMode.MODE_ABC, InputMode.CASE_CAPITALIZE, false);
 				}
-				showPunctuation(cameFromNumeric);
+
+				// KT9 fork: in ABC, a second "*" opens the faces and emoji, as it does in T9 (see StarKey).
+				boolean opensEmojiRow = StarKey.opensEmojiRow(
+					InputModeKind.isABC(mInputMode),
+					cameFromNumeric || returnToNumericAfterPunctuation,
+					mInputMode.isPunctuationPanelShown(),
+					mInputMode.isEmojiPanelShown()
+				);
+				if (opensEmojiRow) {
+					showEmojiRow();
+				} else {
+					showPunctuation(cameFromNumeric);
+				}
 			}
 			return true;
 		}
@@ -435,6 +448,29 @@ public abstract class TypingHandler extends KeyPadHandler {
 			// that opens it can't trip an early revert.
 			if (armReturnToNumeric) {
 				returnToNumericAfterPunctuation = true;
+			}
+		});
+	}
+
+
+	/**
+	 * KT9 fork: ABC's second "*" (see StarKey). It is posted, like showPunctuation(), so it runs
+	 * after the "*" key event is fully handled rather than in the middle of it.
+	 *
+	 * It does not replay a key-1 press, as showPunctuation() does. In ABC a second key-1 press means
+	 * "next punctuation mark" (multi-tap), and a real key-1 press must keep meaning that; only "*"
+	 * changes. So the mode is asked for the row directly, and the usual loader shows it.
+	 *
+	 * If the mode says no (an email field, or emoji switched off), "*" does what it did before and
+	 * steps through the punctuation, so it is never a dead key.
+	 */
+	private void showEmojiRow() {
+		new Handler(Looper.getMainLooper()).post(() -> {
+			suggestionOps.cancelDelayedAccept();
+			if (mInputMode.showEmojiPanel()) {
+				getSuggestions(0, null, null);
+			} else {
+				showPunctuation(false);
 			}
 		});
 	}

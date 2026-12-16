@@ -11,6 +11,7 @@ import io.github.sspanak.tt9.hacks.InputType;
 import io.github.sspanak.tt9.ime.modes.helpers.AutoSpace;
 import io.github.sspanak.tt9.ime.modes.helpers.AutoTextCase;
 import io.github.sspanak.tt9.ime.modes.helpers.Sequences;
+import io.github.sspanak.tt9.languages.EmojiLanguage;
 import io.github.sspanak.tt9.languages.Language;
 import io.github.sspanak.tt9.languages.LanguageCollection;
 import io.github.sspanak.tt9.languages.LanguageKind;
@@ -101,9 +102,57 @@ class ModeABC extends InputMode {
 	}
 
 
+	/******** EMOJI ROW ********/
+
+	/**
+	 * KT9 fork: the faces-and-emoji row that a second "*" opens (see StarKey for why ABC has one).
+	 * It is the same row T9 shows, from the same place, under the same rules T9 uses to decide
+	 * whether to show emoji at all: never in an email field, and not when emoji are switched off.
+	 *
+	 * It is kept as the "11" sequence, T9's own name for the emoji row, so nothing else in ABC can
+	 * mistake it for a letter key: onNumber only ever stores one digit.
+	 *
+	 * shouldSelectNextLetter is set, as setLanguage() and setSequence() set it, so that loading the
+	 * row does not first "accept" the punctuation mark that was highlighted. The punctuation panel
+	 * never previews its mark in the text, so accepting it types nothing; but it does run the
+	 * auto-space rules on a mark that was never typed, which can add or remove a space.
+	 */
+	@Override
+	public boolean showEmojiPanel() {
+		if (isEmailMode || !settings.areEmojisEnabled()) {
+			return false;
+		}
+
+		ArrayList<String> row = new EmojiLanguage(seq).getKeyCharacters(Sequences.CHARS_1_KEY, 0);
+		if (row.isEmpty()) {
+			return false;
+		}
+
+		reset();
+		digitSequence = seq.EMOJI_SEQUENCE;
+		suggestions = row;
+		autoAcceptTimeout = -1; // like the punctuation panel: stays open until OK, a key or back
+		shouldSelectNextLetter = true;
+		return true;
+	}
+
+
+	@Override
+	public boolean isEmojiPanelShown() {
+		return digitSequence.equals(seq.EMOJI_SEQUENCE);
+	}
+
+
 	/******** TEXT CASE ********/
 	@Override
 	protected String adjustSuggestionTextCase(String word, int newTextCase) {
+		// KT9 fork: the emoji row is never re-cased. In EN every suggestion is upper-cased, and a
+		// face is text: one that held a cased letter would come out changed, and would then no
+		// longer match the face list that keeps it whole (Characters.isPhiz).
+		if (isEmojiPanelShown()) {
+			return word;
+		}
+
 		if (language.hasUpperCase()) {
 			return newTextCase == CASE_LOWER ? word.toLowerCase(language.getLocale()) : word.toUpperCase(language.getLocale());
 		} else {
@@ -192,6 +241,10 @@ class ModeABC extends InputMode {
 	private void refreshSuggestions() {
 		if (digitSequence.isEmpty()) {
 			suggestions = new ArrayList<>();
+		} else if (isEmojiPanelShown() && showEmojiPanel()) {
+			// KT9 fork: a language change while the emoji row is open keeps the row. The branch
+			// below would read "11" as key 1 and swap the row for the punctuation panel.
+			return;
 		} else {
 			onNumber(digitSequence.charAt(0) - '0', false, 0);
 		}
