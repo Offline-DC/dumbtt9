@@ -25,9 +25,13 @@ abstract class KeyPadHandler extends UiHandler {
 	// onBackPressed() and the screen closes under the user as they delete.
 	private boolean backConsumedAsBackspace = false;
 
-	// KT9 fork: true while we are swallowing an OK / Enter that sent a WhatsApp message with the
-	// slide out (see sendChatMessageWithSliderOpen), so its repeats and ACTION_UP are swallowed too.
+	// KT9 fork: true while we are swallowing an OK that sent a WhatsApp message with the slide out
+	// (see sendChatMessageWithSliderOpen), so its repeats and ACTION_UP are swallowed too.
 	private boolean okConsumedAsChatSend = false;
+
+	// KT9 fork: true while we are swallowing a slide-out Enter that we typed as a new line in a
+	// WhatsApp chat (see typeNewLineInChatWithSliderOpen), so its ACTION_UP is swallowed too.
+	private boolean enterConsumedAsNewLine = false;
 
 	// debounce handling
 	private final static String DEBOUNCE_TIMER = "debounce_";
@@ -98,17 +102,39 @@ abstract class KeyPadHandler extends UiHandler {
 			onSliderKeyboardChanged();
 		}
 
-		// KT9 fork: with the slide out we are in passthrough, so the keyboard's Enter and the D-pad
-		// centre reach WhatsApp raw, and WhatsApp does not send on those. In a WhatsApp chat only, send
-		// the message instead, exactly as OK does with the phone closed. HIT only: isOpen() is
-		// permanently false on every other phone (see SliderKeyboard).
-		if (sliderKeyboard.isOpen() && Key.isOK(keyCode)) {
+		// KT9 fork: with the slide out we are in passthrough, so the D-pad centre (OK) reaches WhatsApp
+		// raw, and WhatsApp does not send on it. In a WhatsApp chat only, send the message instead,
+		// exactly as OK does with the phone closed. HIT only: isOpen() is permanently false on every
+		// other phone (see SliderKeyboard).
+		//
+		// OK only, NOT the slide-out keyboard's Enter. On the HIT, OK is the front keypad (aw9523-key,
+		// scan 28 -> DPAD_CENTER) and Enter is the slide-out keyboard's own key (mtk-kpd, scan 28 ->
+		// ENTER), measured with getevent on 2026-12-15. Enter used to send here as well, which sent
+		// half-written texts and made multi-line messages impossible; it now types a new line, below.
+		// Smart Txt made the same change (matrix-app DpadComposer).
+		if (sliderKeyboard.isOpen() && keyCode == KeyEvent.KEYCODE_DPAD_CENTER) {
 			if (event.getRepeatCount() == 0) {
 				okConsumedAsChatSend = sendChatMessageWithSliderOpen();
 			}
 			if (okConsumedAsChatSend) {
 				return true;
 			}
+		}
+
+		// KT9 fork: with the slide out, the slide-out keyboard's Enter types a new line in a WhatsApp
+		// message box, as it does in the phone's other message boxes (Smart Txt, dumb txt). It cannot
+		// simply pass through: WhatsApp itself sends on a raw hardware Enter (seen on a HIT 2026-12-16:
+		// with this keyboard passing Enter through, Enter in an empty chat box showed "Can't send empty
+		// message"). So we type the line break ourselves and keep the key from WhatsApp. A held Enter
+		// types one line break per repeat. Everywhere else, WhatsApp's search box included, the key
+		// goes on to the app untouched. HIT only (see SliderKeyboard).
+		if (
+			sliderKeyboard.isOpen()
+			&& (keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER)
+			&& typeNewLineInChatWithSliderOpen()
+		) {
+			enterConsumedAsNewLine = true;
+			return true;
 		}
 
 		if (settings.getInputHandlingMode() == DropDownInputHandlingMode.RETURN_FALSE) {
@@ -234,8 +260,14 @@ abstract class KeyPadHandler extends UiHandler {
 		}
 
 		// KT9 fork: swallow the release of an OK that sent a WhatsApp message (see onKeyDown).
-		if (okConsumedAsChatSend && Key.isOK(keyCode)) {
+		if (okConsumedAsChatSend && keyCode == KeyEvent.KEYCODE_DPAD_CENTER) {
 			okConsumedAsChatSend = false;
+			return true;
+		}
+
+		// KT9 fork: swallow the release of an Enter we typed as a new line (see onKeyDown).
+		if (enterConsumedAsNewLine && (keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER)) {
+			enterConsumedAsNewLine = false;
 			return true;
 		}
 
@@ -352,6 +384,12 @@ abstract class KeyPadHandler extends UiHandler {
 
 	/** KT9 fork: overridden in TypingHandler, which knows the field. */
 	protected boolean sendChatMessageWithSliderOpen() {
+		return false;
+	}
+
+
+	/** KT9 fork: overridden in TypingHandler, which knows the field. */
+	protected boolean typeNewLineInChatWithSliderOpen() {
 		return false;
 	}
 
