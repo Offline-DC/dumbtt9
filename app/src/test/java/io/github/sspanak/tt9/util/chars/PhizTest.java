@@ -21,9 +21,11 @@ public class PhizTest {
 	private static final String SNAKE = "\uD80C\uDD99";
 
 	private static final List<String> FACES_AS_SENT = Arrays.asList(
-		"(◦)>", "☻", "<3", "★",
-		">ᴗ<", "¯\\(ツ)/¯", "(•̀ᴗ•́)", "⚞^. .^⚟",
-		">))))(ᐷ", ",’: )", "(  •̀⤙•́  )", SNAKE
+		"(•̀ᴗ•́)", "(  •̀⤙•́  )", ">ᴗ<",
+		"¯\\(ツ)/¯", "ᕦ(ò_óˇ)ᕤ", "(◦)>",
+		"ʕ•ᴥ•ʔ", ">))))(ᐷ", "⚞^. .^⚟",
+		SNAKE, "꒰ঌ(˶ˆᗜˆ˵)໒꒱", "(♡°▽°♡)",
+		"(⸝⸝⸝O﹏O⸝⸝⸝)", "(づ｡◕‿‿◕｡)づ", "＼(＾∀＾)メ(＾∀＾)ノ"
 	);
 
 	private static final List<String> SOME_STOCK_EMOJI = Arrays.asList("🙂", "😀", "🤣");
@@ -40,7 +42,7 @@ public class PhizTest {
 	}
 
 
-	@Test public void twelveFaces_inTheOrderSent() {
+	@Test public void fifteenFaces_inTheOrderSent() {
 		assertEquals(FACES_AS_SENT, Phiz.FACES);
 	}
 
@@ -54,11 +56,11 @@ public class PhizTest {
 		Predicate<String> noArrowNoGrin = s -> SINGLE_CHARACTERS_ONLY.test(s) && !s.equals("⤙") && !s.equals("😀");
 		ArrayList<String> row = Phiz.drawableRow(facesThenStock(), noArrowNoGrin);
 
-		assertEquals(13, row.size());
+		assertEquals(16, row.size());
 		assertFalse(row.contains("(  •̀⤙•́  )"));
 		assertFalse(row.contains("😀"));
-		assertEquals("(◦)>", row.get(0));
-		assertEquals("🙂", row.get(11));
+		assertEquals("(•̀ᴗ•́)", row.get(0));
+		assertEquals("🙂", row.get(14));
 	}
 
 	@Test public void everyFaceIsKept_whenEachOfItsCharactersHasAGlyph() {
@@ -88,7 +90,7 @@ public class PhizTest {
 	}
 
 	@Test public void containsOnlyThePhizFaces() {
-		assertTrue(Phiz.contains("<3"));
+		assertTrue(Phiz.contains(">))))(ᐷ"));
 		assertTrue(Phiz.contains("¯\\(ツ)/¯"));
 		assertTrue(Phiz.contains(SNAKE));
 		assertFalse(Phiz.contains("🙂"));
@@ -98,5 +100,13 @@ public class PhizTest {
 		assertFalse(Phiz.contains("(○)>"));
 		assertFalse(Phiz.contains("¯_(ツ)_/¯"));
 		assertFalse(Phiz.contains("ᓚᘏᗢ"));
+		// the three removed on 16 Dec
+		assertFalse(Phiz.contains("☻"));
+		assertFalse(Phiz.contains("<3"));
+		assertFalse(Phiz.contains("★"));
+		// added on 16 Dec, then dropped again the same day
+		assertFalse(Phiz.contains(",’: )"));
+		assertFalse(Phiz.contains("(｡•ᴗ•｡)"));
+		assertFalse(Phiz.contains("ヽ(o＾▽＾o)ノ"));
 	}
 }

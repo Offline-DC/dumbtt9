@@ -20,10 +20,19 @@ import java.util.function.Predicate;
  * The faces are kept exactly as they were sent. Three were revised on 15 Dec, after the first beta:
  * the duck's eye is now U+25E6 (white bullet), smaller than the U+25CB circle it first had; the
  * shrug is ¯\(ツ)/¯, both arms and no underscores, on purpose (the first version had lost its left
- * arm); and the last face is now the snake hieroglyph U+13199, replacing ᓚᘏᗢ (Canadian
+ * arm); and the last face became the snake hieroglyph U+13199, replacing ᓚᘏᗢ (Canadian
  * syllabics), which took far too long to recognise. The snake needs a font with Egyptian
  * hieroglyphs (Android ships Noto Sans Egyptian Hieroglyphs; the HIT has it); on a phone without
  * one, canDraw() drops it rather than showing an empty box.
+ *
+ * On 16 Dec, after beta4, the owner revised the list again: ☻, <3 and ★ were removed, nine faces
+ * were added, and from those ,’: ), (｡•ᴗ•｡) and ヽ(o＾▽＾o)ノ were dropped again. The fifteen
+ * left are in the new order the owner gave, which is why the duck no longer comes first.
+ * The added faces are plain literals: every character is in the Basic Multilingual Plane and
+ * none is a combining mark, so neither reason for an escape below applies. Several use scripts
+ * the phone draws from fallback fonts (Yi, Bengali, Lao, Canadian syllabics, fullwidth forms);
+ * if a phone lacks one of them, canDraw() leaves that face out of the row instead of showing
+ * boxes.
  *
  * The snake is written as an escape: it lies outside the Basic Multilingual Plane, many editor
  * fonts have no glyph for it, and a literal then shows as an empty box that is easy to mistake for
@@ -36,9 +45,11 @@ import java.util.function.Predicate;
  */
 final class Phiz {
 	static final ArrayList<String> FACES = new ArrayList<>(Arrays.asList(
-		"(◦)>", "☻", "<3", "★",
-		">ᴗ<", "¯\\(ツ)/¯", "(•̀ᴗ•́)", "⚞^. .^⚟",
-		">))))(ᐷ", ",’: )", "(  •̀⤙•́  )", "\uD80C\uDD99" // the last is 𓆙, the snake
+		"(•̀ᴗ•́)", "(  •̀⤙•́  )", ">ᴗ<",
+		"¯\\(ツ)/¯", "ᕦ(ò_óˇ)ᕤ", "(◦)>",
+		"ʕ•ᴥ•ʔ", ">))))(ᐷ", "⚞^. .^⚟",
+		"\uD80C\uDD99" /* 𓆙, the snake */, "꒰ঌ(˶ˆᗜˆ˵)໒꒱", "(♡°▽°♡)",
+		"(⸝⸝⸝O﹏O⸝⸝⸝)", "(づ｡◕‿‿◕｡)づ", "＼(＾∀＾)メ(＾∀＾)ノ"
 	));
 
 	private Phiz() {}
