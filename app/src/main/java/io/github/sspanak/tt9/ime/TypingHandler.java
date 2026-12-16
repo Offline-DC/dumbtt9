@@ -110,15 +110,54 @@ public abstract class TypingHandler extends KeyPadHandler {
 
 
 	/**
+	 * KT9 fork: the field the slide-out hooks below act on, read afresh at key time. With the slide
+	 * out, a field starts in passthrough, and onStart() then calls onStop(), which clears inputType
+	 * and textField (setInputField(null)). A later show request may fill them again
+	 * (onEvaluateInputViewShown), but not always: in a WhatsApp chat opened with the slide already
+	 * out they stayed empty, and OK sent nothing. So while the slide is out they cannot be trusted.
+	 */
+	@NonNull
+	private InputType currentFieldWithSliderOpen() {
+		return new InputType(this, getCurrentInputEditorInfo());
+	}
+
+
+	/**
 	 * KT9 fork: the slide-out QWERTY is out (HIT only -- sliderKeyboard is never open anywhere else)
-	 * and OK / Enter was pressed. In a WhatsApp chat, send the message the same way the OK key does
-	 * with the phone closed (AppHacks.onEnter: an ENTER key event through the input connection, which
-	 * WhatsApp treats as "send"). The raw hardware Enter / D-pad centre that passthrough would hand
-	 * over does not send. Everywhere else: false, and the key goes to the app untouched.
+	 * and OK was pressed. In a WhatsApp chat, send the message the same way the OK key does with the
+	 * phone closed (AppHacks.onEnter: an ENTER key event through the input connection, which WhatsApp
+	 * treats as "send"). The raw D-pad centre that passthrough would hand over does not send. The
+	 * slide-out keyboard's own Enter never comes here: it types a new line instead (see
+	 * typeNewLineInChatWithSliderOpen). Everywhere else: false, and the key goes to the app untouched.
 	 */
 	@Override
 	protected boolean sendChatMessageWithSliderOpen() {
-		return inputType.isWhatsApp() && textField.sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER);
+		android.view.inputmethod.InputConnection connection = getCurrentInputConnection();
+		if (connection == null || !currentFieldWithSliderOpen().isWhatsApp()) {
+			return false;
+		}
+		// What TextField.sendDownUpKeyEvents does, on the live connection (textField may be cleared).
+		return
+			connection.sendKeyEvent(new KeyEvent(0, 0, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER, 0, 0))
+			&& connection.sendKeyEvent(new KeyEvent(0, 0, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER, 0, 0));
+	}
+
+
+	/**
+	 * KT9 fork: the slide-out QWERTY is out (HIT only) and its Enter was pressed. In a WhatsApp box
+	 * that asks for Enter to start a new line (the message box; see isWhatsAppNewLineField), type a
+	 * line break, the way Enter works in the phone's other message boxes (Smart Txt, dumb txt).
+	 * WhatsApp itself sends on the raw hardware key, so the key is kept from it. Everywhere else,
+	 * WhatsApp's search box included: false, and the key goes to the app untouched.
+	 */
+	@Override
+	protected boolean typeNewLineInChatWithSliderOpen() {
+		android.view.inputmethod.InputConnection connection = getCurrentInputConnection();
+		if (connection == null || !currentFieldWithSliderOpen().isWhatsAppNewLineField()) {
+			return false;
+		}
+		connection.commitText("\n", 1);
+		return true;
 	}
 
 

@@ -325,6 +325,17 @@ public class InputType extends StandardInputType {
 	}
 
 
+	/**
+	 * KT9 fork: a WhatsApp box where Enter is meant to start a new line. WhatsApp marks its message
+	 * box with IME_FLAG_NO_ENTER_ACTION, Android's "Enter types a new line here, not an action", and
+	 * leaves it off its search box, which has the same input type. Seen on a HIT 2026-12-16 with
+	 * inputType 180225: message box imeOptions 0x44000006, search box 0x18000003.
+	 */
+	public boolean isWhatsAppNewLineField() {
+		return isWhatsApp() && (field.imeOptions & EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0;
+	}
+
+
 	public boolean isUs() {
 		return isUs;
 	}
