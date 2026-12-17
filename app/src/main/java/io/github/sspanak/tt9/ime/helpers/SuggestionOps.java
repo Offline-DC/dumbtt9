@@ -173,6 +173,20 @@ public class SuggestionOps {
 	}
 
 
+	/** KT9 fork: an emoji page (two rows of emoji and phiz faces) is showing; see SuggestionsBar. */
+	public boolean isEmojiPage() {
+		return suggestionBar != null && suggestionBar.isEmojiPage();
+	}
+
+
+	/** KT9 fork: d-pad up/down on an emoji page; see SuggestionsBar.scrollToOtherRow(). */
+	public void scrollToOtherRow(boolean down) {
+		if (suggestionBar != null) {
+			suggestionBar.scrollToOtherRow(down);
+		}
+	}
+
+
 	public String acceptCurrent() {
 		final String current = getCurrent();
 		if (Characters.PLACEHOLDER.equals(current)) {

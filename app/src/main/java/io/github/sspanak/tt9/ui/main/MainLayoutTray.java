@@ -47,9 +47,11 @@ class MainLayoutTray extends MainLayoutExtraPanel {
 		float padding = textSize * 0.45f;
 		padding = padding < 1 ? 1 : padding;
 		int oneRow = Math.round((padding + textSize) * settings.getSuggestionFontScale());
-		// KT9 fork: two compact rows while the punctuation panel is showing (scales with the text size).
+		// KT9 fork: two compact rows while the punctuation panel is showing (scales with the text size),
+		// and while an emoji page is, which the strip lays out the same way (SuggestionsBar.updateLayout).
 		boolean punct = tt9.getInputMode() != null && tt9.getInputMode().isPunctuationPanelShown();
-		return punct ? Math.round(oneRow * SettingsStore.PUNCTUATION_GRID_ROWS_FACTOR) : oneRow;
+		boolean emojiPage = tt9.getSuggestionOps() != null && tt9.getSuggestionOps().isEmojiPage();
+		return punct || emojiPage ? Math.round(oneRow * SettingsStore.PUNCTUATION_GRID_ROWS_FACTOR) : oneRow;
 	}
 
 

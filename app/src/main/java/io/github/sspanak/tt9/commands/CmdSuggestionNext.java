@@ -41,7 +41,17 @@ public class CmdSuggestionNext implements Command {
 	public static void scrollSuggestions(@NonNull TraditionalT9 tt9, boolean backward) {
 		tt9.getSuggestionOps().cancelDelayedAccept();
 		tt9.getSuggestionOps().scrollTo(backward ? -1 : 1);
+		previewSelected(tt9);
+	}
 
+
+	/**
+	 * KT9 fork: shows the newly highlighted suggestion in the text, as moving along the strip always
+	 * has. Split out of scrollSuggestions() so d-pad up/down on an emoji page (HotkeyHandler) shows
+	 * the highlighted emoji in the text exactly as left/right do, in T9; the punctuation panel and
+	 * ABC's emoji pages show nothing, as below.
+	 */
+	public static void previewSelected(@NonNull TraditionalT9 tt9) {
 		// KT9 fork: in the punctuation grid, navigating only highlights the character — it is NOT
 		// previewed in the text field. It gets inserted only when the user presses Enter/OK.
 		// The same goes for ABC's emoji row (see StarKey and SuggestionHandler.handleSuggestions).

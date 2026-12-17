@@ -409,7 +409,8 @@ public abstract class TypingHandler extends KeyPadHandler {
 					setInputMode(InputMode.MODE_ABC, InputMode.CASE_CAPITALIZE, false);
 				}
 
-				// KT9 fork: in ABC, a second "*" opens the faces and emoji, as it does in T9 (see StarKey).
+				// KT9 fork: in ABC, a second "*" opens the emoji and faces, and each further one steps to
+				// the next page, as in T9 (see StarKey).
 				boolean opensEmojiRow = StarKey.opensEmojiRow(
 					InputModeKind.isABC(mInputMode),
 					cameFromNumeric || returnToNumericAfterPunctuation,
@@ -493,12 +494,13 @@ public abstract class TypingHandler extends KeyPadHandler {
 
 
 	/**
-	 * KT9 fork: ABC's second "*" (see StarKey). It is posted, like showPunctuation(), so it runs
-	 * after the "*" key event is fully handled rather than in the middle of it.
+	 * KT9 fork: ABC's second "*", and every one after it, which steps to the next emoji page (see
+	 * StarKey). It is posted, like showPunctuation(), so it runs after the "*" key event is fully
+	 * handled rather than in the middle of it.
 	 *
-	 * It does not replay a key-1 press, as showPunctuation() does. In ABC a second key-1 press means
-	 * "next punctuation mark" (multi-tap), and a real key-1 press must keep meaning that; only "*"
-	 * changes. So the mode is asked for the row directly, and the usual loader shows it.
+	 * It does not replay a key-1 press, as showPunctuation() does: the mode is asked for the page
+	 * directly, and the usual loader shows it. (Since 17 Dec a real second key-1 press opens the
+	 * emoji too; see ModeABC.onNumber.)
 	 *
 	 * If the mode says no (an email field, or emoji switched off), "*" does what it did before and
 	 * steps through the punctuation, so it is never a dead key.

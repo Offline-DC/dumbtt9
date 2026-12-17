@@ -10,8 +10,14 @@ package io.github.sspanak.tt9.ime.helpers;
  * row. Jack's worry was that some people step through punctuation with repeated "*"; Danny chose
  * the emoji row anyway. Stepping still works with the D-pad, and a single "*" is unchanged.
  *
- * Only "*" changes. A real key-1 press in ABC still steps through the punctuation, because nobody
- * asked to change that key, and it is how ABC has always cycled its characters.
+ * Since 17 Dec the emoji come in rows that fit the strip, the stock emoji first and the faces
+ * after them, two rows to a page (see EmojiRows), and every further "*" steps to the next page,
+ * in ABC as in T9.
+ *
+ * At first only "*" changed, and a real key-1 press in ABC kept stepping through the punctuation,
+ * because nobody had asked to change that key. On 17 Dec the owner asked for key 1 too: a second
+ * key-1 press now opens the emoji and each further one turns the page, as "*" does
+ * (ModeABC.onNumber). Stepping through the punctuation is left to the d-pad.
  *
  * 123 is left alone on purpose. "*" there borrows ABC for one punctuation pick and then drops back
  * to 123 once the panel closes. The emoji row is not the punctuation panel, so opening it would
@@ -28,7 +34,8 @@ public class StarKey {
 	 * @param isAbc          the current mode is ABC (en / En / EN)
 	 * @param fromNumeric    "*" came from 123 and ABC is only borrowed for one punctuation pick
 	 * @param punctuationOpen the key-1 punctuation panel is showing
-	 * @param emojiRowOpen   the ABC emoji row is already showing; another "*" keeps it open, as T9 does
+	 * @param emojiRowOpen   an ABC emoji row is already showing; another "*" steps to the next page, as
+	 *                       another key-1 press does in T9 (see ModeABC.showEmojiPanel)
 	 * @return true when this "*" should open the emoji row, false when it should do what it always
 	 *         did (open the punctuation panel, or step through it)
 	 */

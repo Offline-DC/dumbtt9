@@ -18,7 +18,8 @@ public class StarKeyTest {
 		assertTrue(StarKey.opensEmojiRow(true, false, true, false));
 	}
 
-	@Test public void inAbc_aThirdStar_keepsTheEmojiRowOpen() {
+	@Test public void inAbc_aThirdStar_isAnEmojiPressToo_whichStepsToTheNextRow() {
+		// The step itself is ModeABC.showEmojiPanel()'s; this only checks "*" is sent there.
 		assertTrue(StarKey.opensEmojiRow(true, false, false, true));
 	}
 

@@ -191,9 +191,10 @@ abstract public class SuggestionHandler extends TypingHandler {
 			// or highlight the stem, when filtering
 			trimmedWord = suggestionOps.getCurrent(mLanguage, mInputMode.getSequenceLength());
 			// KT9 fork: don't preview the punctuation grid character in the field; it inserts only on Enter.
-			// ABC's emoji row (see StarKey) is opened from that panel and works the same way. A preview
-			// there would also break back: back commits the preview and then deletes one character, which
-			// would leave part of a face, such as "(◦)" of "(◦)>".
+			// ABC's emoji rows (see StarKey) are opened from that panel and work the same way. A preview
+			// there would also have broken back while back still committed the preview and then deleted
+			// one character, leaving part of a face, such as "(◦)" of "(◦)>". Since 17 Dec back in these
+			// panels deletes nothing (ModeABC.onBackspace).
 			if (!mInputMode.isPunctuationPanelShown() && !mInputMode.isEmojiPanelShown()) {
 				appHacks.setComposingTextWithHighlightedStem(trimmedWord, mInputMode.getWordStem(), mInputMode.isStemFilterFuzzy());
 			}
