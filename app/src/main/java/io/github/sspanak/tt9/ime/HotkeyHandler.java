@@ -6,6 +6,7 @@ import io.github.sspanak.tt9.commands.CmdEditAdjacentLetter;
 import io.github.sspanak.tt9.commands.CmdEditDuplicateLetter;
 import io.github.sspanak.tt9.commands.CmdFilterSuggestions;
 import io.github.sspanak.tt9.commands.CmdShift;
+import io.github.sspanak.tt9.commands.CmdSuggestionNext;
 import io.github.sspanak.tt9.commands.CmdSpaceKorean;
 import io.github.sspanak.tt9.commands.Command;
 import io.github.sspanak.tt9.commands.CommandCollection;
@@ -129,6 +130,18 @@ public abstract class HotkeyHandler extends CommandHandler {
 		if ((up || down) && mInputMode.isPunctuationPanelShown()) {
 			if (!validateOnly) {
 				suggestionOps.scrollTo(down ? PUNCTUATION_GRID_COLUMNS : -PUNCTUATION_GRID_COLUMNS);
+			}
+			return true;
+		}
+
+		// KT9 fork: an emoji page is two rows too (see SuggestionsBar.updateLayout), so up/down move
+		// between its rows in the same way, and the highlighted emoji is shown in the text as when
+		// moving left or right.
+		if ((up || down) && suggestionOps.isEmojiPage()) {
+			if (!validateOnly) {
+				suggestionOps.cancelDelayedAccept();
+				suggestionOps.scrollToOtherRow(down);
+				CmdSuggestionNext.previewSelected(getFinalContext());
 			}
 			return true;
 		}

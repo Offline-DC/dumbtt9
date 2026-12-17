@@ -75,6 +75,15 @@ class ModeWords extends ModeCheonjiin {
 			digitSequence = seq.CHARS_1_SEQUENCE;
 		} else if (digitSequence.equals(seq.CHARS_GROUP_0_SEQUENCE)) {
 			digitSequence = seq.CHARS_0_SEQUENCE;
+		} else if (seq.startsWithEmojiSequence(digitSequence)) {
+			// KT9 fork: back from ANY emoji page goes to the punctuation panel, and a second back
+			// to the text box, as back from the one emoji row did in v1.5 (the owner asked for
+			// main's behaviour, 17 Dec). The emoji come in several rows again, now two to a page
+			// (see EmojiRows), and the default below takes back one key-1 press at a time, so back
+			// stepped through the earlier rows first: on the TCL Flip 2 it took seven presses from
+			// the first row of faces to reach the punctuation. Only that step back is cut; from the
+			// first page this is exactly what the default did.
+			digitSequence = seq.CHARS_1_SEQUENCE;
 		} else {
 			digitSequence = digitSequence.substring(0, digitSequence.length() - 1);
 		}

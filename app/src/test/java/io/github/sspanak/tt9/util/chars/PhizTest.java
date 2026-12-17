@@ -12,9 +12,10 @@ import java.util.List;
 import java.util.function.Predicate;
 
 /**
- * KT9 fork: the phiz faces, the one emoji row they start, and their glyph check. Emoji itself
+ * KT9 fork: the phiz faces, their place after the stock emoji, and their glyph check. Emoji itself
  * cannot be loaded here (Punctuation's static setup creates a Paint, which is only a stub on the
- * JVM), so the row is built from the same groups by hand.
+ * JVM), so the flow is built from the same groups by hand. How the flow is cut into rows is
+ * EmojiRowsTest's.
  */
 public class PhizTest {
 	/** 𓆙, U+13199: one character, but two Java chars (a surrogate pair). */
@@ -34,10 +35,10 @@ public class PhizTest {
 	private static final Predicate<String> SINGLE_CHARACTERS_ONLY = s -> s.codePointCount(0, s.length()) == 1;
 
 
-	private static List<List<String>> facesThenStock() {
+	private static List<List<String>> stockThenFaces() {
 		List<List<String>> groups = new ArrayList<>();
-		groups.add(Phiz.FACES);
 		groups.add(SOME_STOCK_EMOJI);
+		groups.add(Phiz.FACES);
 		return groups;
 	}
 
@@ -46,21 +47,23 @@ public class PhizTest {
 		assertEquals(FACES_AS_SENT, Phiz.FACES);
 	}
 
-	@Test public void theRowHasThePhizFirst_thenTheStockEmoji() {
-		List<String> expected = new ArrayList<>(FACES_AS_SENT);
-		expected.addAll(SOME_STOCK_EMOJI);
-		assertEquals(expected, Phiz.drawableRow(facesThenStock(), SINGLE_CHARACTERS_ONLY));
+	@Test public void theFlowHasTheStockEmojiFirst_thenThePhiz_inTheOrderSent() {
+		List<String> expected = new ArrayList<>(SOME_STOCK_EMOJI);
+		expected.addAll(FACES_AS_SENT);
+		assertEquals(expected, Phiz.drawableFlow(stockThenFaces(), SINGLE_CHARACTERS_ONLY));
 	}
 
-	@Test public void theRow_dropsOnlyWhatCannotBeDrawn() {
+	@Test public void theFlow_dropsOnlyWhatCannotBeDrawn() {
 		Predicate<String> noArrowNoGrin = s -> SINGLE_CHARACTERS_ONLY.test(s) && !s.equals("⤙") && !s.equals("😀");
-		ArrayList<String> row = Phiz.drawableRow(facesThenStock(), noArrowNoGrin);
+		ArrayList<String> flow = Phiz.drawableFlow(stockThenFaces(), noArrowNoGrin);
 
-		assertEquals(16, row.size());
-		assertFalse(row.contains("(  •̀⤙•́  )"));
-		assertFalse(row.contains("😀"));
-		assertEquals("(•̀ᴗ•́)", row.get(0));
-		assertEquals("🙂", row.get(14));
+		assertEquals(16, flow.size());
+		assertFalse(flow.contains("(  •̀⤙•́  )"));
+		assertFalse(flow.contains("😀"));
+		assertEquals("🙂", flow.get(0));
+		assertEquals("🤣", flow.get(1));
+		assertEquals("(•̀ᴗ•́)", flow.get(2));
+		assertEquals(">ᴗ<", flow.get(3));
 	}
 
 	@Test public void everyFaceIsKept_whenEachOfItsCharactersHasAGlyph() {

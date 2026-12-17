@@ -19,6 +19,7 @@ import androidx.recyclerview.widget.LinearSmoothScroller;
 import androidx.recyclerview.widget.RecyclerView;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 
 import io.github.sspanak.tt9.R;
@@ -29,6 +30,7 @@ import io.github.sspanak.tt9.ui.main.ResizableMainView;
 import io.github.sspanak.tt9.util.Text;
 import io.github.sspanak.tt9.util.TextTools;
 import io.github.sspanak.tt9.util.chars.Characters;
+import io.github.sspanak.tt9.util.chars.EmojiRowLayout;
 import io.github.sspanak.tt9.util.sys.Clipboard;
 
 public class SuggestionsBar {
@@ -62,7 +64,16 @@ public class SuggestionsBar {
 	@Nullable private final RecyclerView mView;
 	@NonNull private final ResizableMainView punctuationMainView;
 	private boolean isPunctuationGrid = false;
+	// KT9 fork: an emoji page is showing (see EmojiRows and layoutEmojiPage()): two rows of emoji and
+	// phiz faces on screen at once, like the punctuation grid. pageCellWidths holds each cell's width
+	// in pixels, pageRowStarts the list position where each row starts, and pageSpanCount the strip
+	// width the page was packed for, which is also the page grid's span count: one span per pixel.
+	private boolean isEmojiPage = false;
+	@NonNull private int[] pageCellWidths = new int[0];
+	@NonNull private int[] pageRowStarts = new int[0];
+	private int pageSpanCount = 1;
 	private final SettingsStore settings;
+	@Nullable private EmojiRowLayout emojiRowLayout = null; // KT9 fork: see installEmojiRowLayout()
 	private SuggestionsAdapter mSuggestionsAdapter;
 	private Vibration vibration;
 
@@ -83,7 +94,7 @@ public class SuggestionsBar {
 			// The style declares android:scrollbars="vertical" so the platform builds the
 			// ScrollBarDrawable at inflation (see the comment in styles.xml -- turning it on later
 			// without that is a null-drawable crash on API 27). We only ever WANT it visible in the
-			// punctuation grid, so start with it off; updatePunctuationGrid() toggles it from here.
+			// punctuation grid, so start with it off; updateLayout() toggles it from here.
 			mView.setVerticalScrollBarEnabled(false);
 
 			initDataAdapter(context);
@@ -92,7 +103,191 @@ public class SuggestionsBar {
 			configureAnimation();
 			setVisible(settings.getShowSuggestions());
 			vibration = new Vibration(settings, mView);
+			installEmojiRowLayout();
 		}
+	}
+
+
+	/**
+	 * KT9 fork: let the emoji rows be packed to fill this strip (see EmojiRows), and stretched to
+	 * its full width (see layoutEmojiPage). The measurements come from the strip itself: its
+	 * width as laid out, and each cell's width as the adapter draws a word cell. Emoji rows are always
+	 * drawn as word cells with explicit widths (see setMany), so that is the width that counts, even
+	 * for a single-character item like the snake. Cell widths are remembered per text size, because
+	 * packing and stretching measure the same items again and again.
+	 *
+	 * The layout is static and this strip replaces any earlier one, which is right: there is one
+	 * keyboard on screen, and a new strip is only built when the keyboard's view is rebuilt.
+	 */
+	private void installEmojiRowLayout() {
+		emojiRowLayout = new EmojiRowLayout() {
+			private final HashMap<String, Integer> cellWidths = new HashMap<>();
+			private float cellWidthsScale = -1;
+			private int cellWidthsRowWidth = -1;
+
+			@Override
+			public int getRowWidth() {
+				return mView == null ? 0 : mView.getWidth() - mView.getPaddingLeft() - mView.getPaddingRight();
+			}
+
+			@Override
+			public int measureItem(@NonNull String item) {
+				if (mView == null || mSuggestionsAdapter == null) {
+					return 0;
+				}
+
+				final float scale = settings.getSuggestionFontScale();
+				final int rowWidth = getRowWidth();
+				if (scale != cellWidthsScale || rowWidth != cellWidthsRowWidth) {
+					cellWidthsScale = scale;
+					cellWidthsRowWidth = rowWidth;
+					mSuggestionsAdapter.setTextSize(scale);
+					calibrateFaceSize(rowWidth);
+					cellWidths.clear();
+				}
+
+				Integer cell = cellWidths.get(item);
+				if (cell == null) {
+					cell = mSuggestionsAdapter.measureWordCellWidth(mView, item);
+					cellWidths.put(item, cell);
+				}
+				return cell;
+			}
+		};
+		Characters.setEmojiRowLayout(emojiRowLayout);
+	}
+
+
+	/**
+	 * KT9 fork: picks the size the phiz faces are drawn at on this phone: the largest, from
+	 * MAX_FACE_TEXT_SCALE down to MIN_FACE_TEXT_SCALE, at which the faces of Phiz.ONE_ROW fit the
+	 * strip's width together, so they share a row (the owner's ask, 17 Dec). Measured on the phone,
+	 * not fixed, because the same faces are wider on some phones than others (see Phiz.ONE_ROW). Runs
+	 * when the text size or the strip's width changes, before any cell is measured for packing, so
+	 * every face is packed and drawn at the same size. While the strip has no width yet, the faces
+	 * keep the largest size; the width arriving later runs this again.
+	 */
+	private void calibrateFaceSize(int rowWidth) {
+		if (mView == null || mSuggestionsAdapter == null) {
+			return;
+		}
+
+		float faceScale = SuggestionsAdapter.MAX_FACE_TEXT_SCALE;
+		mSuggestionsAdapter.setFaceTextScale(faceScale);
+		if (rowWidth <= 0) {
+			return;
+		}
+
+		while (faceScale > SuggestionsAdapter.MIN_FACE_TEXT_SCALE) {
+			int together = 0;
+			for (String face : Characters.getPhizSharingOneRow()) {
+				together += mSuggestionsAdapter.measureWordCellWidth(mView, face);
+			}
+			if (together <= rowWidth) {
+				return;
+			}
+			faceScale -= 0.025f;
+			mSuggestionsAdapter.setFaceTextScale(faceScale);
+		}
+	}
+
+
+	/**
+	 * KT9 fork: lays the items out as an emoji page, when they are one (see EmojiRows): packs them
+	 * into rows that fit the strip, exactly as the page was cut (so the same two rows come back), and
+	 * stretches every row to the strip's full width, giving every cell an equal share of the space
+	 * the row has left, so no row ends in blank space. Fills pageCellWidths, pageRowStarts and
+	 * pageSpanCount, and returns true; false for anything that is not made entirely of the keyboard's
+	 * own emoji and faces, and while the strip has not been measured, which then shows as before.
+	 */
+	private boolean layoutEmojiPage(@NonNull List<String> items) {
+		if (emojiRowLayout == null || items.isEmpty()) {
+			return false;
+		}
+		final int rowWidth = emojiRowLayout.getRowWidth();
+		if (rowWidth <= 0) {
+			return false;
+		}
+		for (String item : items) {
+			if (!Characters.isBuiltInEmoji(item)) {
+				return false;
+			}
+		}
+
+		ArrayList<ArrayList<String>> rows = Characters.packEmojiRows(items, rowWidth, emojiRowLayout::measureItem);
+		int[] widths = new int[items.size()];
+		int[] starts = new int[rows.size()];
+		int position = 0;
+		for (int r = 0; r < rows.size(); r++) {
+			starts[r] = position;
+			ArrayList<String> row = rows.get(r);
+			int[] natural = new int[row.size()];
+			for (int c = 0; c < natural.length; c++) {
+				natural[c] = emojiRowLayout.measureItem(row.get(c));
+			}
+			int[] justified = Characters.justifyEmojiRow(natural, rowWidth);
+			System.arraycopy(justified != null ? justified : natural, 0, widths, position, natural.length);
+			position += natural.length;
+		}
+
+		pageCellWidths = widths;
+		pageRowStarts = starts;
+		pageSpanCount = rowWidth;
+		return true;
+	}
+
+
+	/**
+	 * KT9 fork: d-pad up/down on an emoji page: moves the highlight to the other row, onto the cell
+	 * nearest below or above the current one (the rows' cells differ in width, so there is no fixed
+	 * column to keep, as the punctuation grid keeps one). Wraps from the bottom row to the top and
+	 * back, as the punctuation grid does. Returns false when no emoji page is showing.
+	 */
+	public boolean scrollToOtherRow(boolean down) {
+		if (!isEmojiPage || visibleSuggestions.isEmpty()) {
+			return false;
+		}
+		final int rows = pageRowStarts.length;
+		if (rows < 2 || selectedIndex >= pageCellWidths.length) {
+			return true;
+		}
+
+		int row = 0;
+		while (row + 1 < rows && selectedIndex >= pageRowStarts[row + 1]) {
+			row++;
+		}
+		final int center = cellLeft(selectedIndex, row) + pageCellWidths[selectedIndex] / 2;
+
+		final int target = (row + (down ? 1 : -1) + rows) % rows;
+		final int first = pageRowStarts[target];
+		final int end = target + 1 < rows ? pageRowStarts[target + 1] : pageCellWidths.length;
+		int best = first;
+		int bestDistance = Integer.MAX_VALUE;
+		for (int i = first; i < end; i++) {
+			final int distance = Math.abs(cellLeft(i, target) + pageCellWidths[i] / 2 - center);
+			if (distance < bestDistance) {
+				best = i;
+				bestDistance = distance;
+			}
+		}
+
+		selectedIndex = best;
+		scrollToSelected();
+		return true;
+	}
+
+
+	private int cellLeft(int position, int row) {
+		int left = 0;
+		for (int i = pageRowStarts[row]; i < position; i++) {
+			left += pageCellWidths[i];
+		}
+		return left;
+	}
+
+
+	public boolean isEmojiPage() {
+		return isEmojiPage;
 	}
 
 
@@ -162,7 +357,17 @@ public class SuggestionsBar {
 				float w = parent.getWidth();
 				float h = parent.getHeight();
 
-				if (lm instanceof GridLayoutManager) {
+				if (isEmojiPage) {
+					// KT9 fork: an emoji page's cells differ in width, so there are no columns to rule:
+					// close every cell on all four sides instead.
+					for (int i = 0; i < parent.getChildCount(); i++) {
+						View child = parent.getChildAt(i);
+						c.drawLine(child.getLeft(), child.getTop(), child.getLeft(), child.getBottom(), paint);
+						c.drawLine(child.getRight(), child.getTop(), child.getRight(), child.getBottom(), paint);
+						c.drawLine(child.getLeft(), child.getTop(), child.getRight(), child.getTop(), paint);
+						c.drawLine(child.getLeft(), child.getBottom(), child.getRight(), child.getBottom(), paint);
+					}
+				} else if (lm instanceof GridLayoutManager) {
 					// Punctuation grid: a vertical line per column boundary (full height), plus a
 					// horizontal line at the top and bottom of every visible row so the lines scroll
 					// correctly with the rows.
@@ -341,14 +546,19 @@ public class SuggestionsBar {
 		// starts with the return key ("\n"), so other special-char panels (e.g. the 0/space key) stay a
 		// normal single row.
 		boolean isPunctuationSet = newSuggestions != null && !newSuggestions.isEmpty() && "\n".equals(newSuggestions.get(0));
-		updatePunctuationGrid(isPunctuationSet);
+		// KT9 fork: an emoji page is two rows on screen, like the punctuation grid (see layoutEmojiPage).
+		boolean emojiPage = !isPunctuationSet && layoutEmojiPage(visibleSuggestions);
+		updateLayout(isPunctuationSet, emojiPage);
 
 		// KT9 fork: single-character suggestions get fixed uniform cells so nothing shifts or scrunches
 		// while navigating; words keep variable-width cells. This also covers the single-character
 		// punctuation panels (e.g. the "@ _ . ! ? ..." set email fields show) so they stay still like
 		// the letter cells. The only single-character panel excluded is the 2-row punctuation grid,
 		// which manages its own layout.
-		mSuggestionsAdapter.setLetterMode(!isPunctuationSet && allSingleCharacters(visibleSuggestions), letterCellWidth());
+		// KT9 fork: an emoji page's cells are word cells with explicit widths (see layoutEmojiPage), so
+		// letter mode is off for it, even when every item happens to be a single character.
+		mSuggestionsAdapter.setCellWidths(emojiPage ? pageCellWidths : null);
+		mSuggestionsAdapter.setLetterMode(!isPunctuationSet && !emojiPage && allSingleCharacters(visibleSuggestions), letterCellWidth());
 
 		selectedIndex = Math.max(Math.min(selectedIndex, visibleSuggestions.size() - 1), 0);
 
@@ -375,16 +585,35 @@ public class SuggestionsBar {
 
 
 	/**
-	 * KT9 fork: switch the suggestion list between a single horizontal row (normal) and a 2-row grid
-	 * (punctuation). When it toggles, poke the main view so the keyboard grows/shrinks to fit the
-	 * extra row (MainLayoutTray.getStatusBarHeight is punctuation-aware).
+	 * KT9 fork: switch the suggestion list between a single horizontal row (normal), the 2-row
+	 * punctuation grid, and an emoji page (two rows of variable-width cells, see layoutEmojiPage).
+	 * When it toggles, poke the main view so the keyboard grows/shrinks to fit the extra row
+	 * (MainLayoutTray.getStatusBarHeight is aware of both two-row layouts).
+	 *
+	 * The emoji page is a GridLayoutManager too, with one span per pixel of the strip: each row's
+	 * cells are stretched to add up to exactly the strip's width (layoutEmojiPage), so giving every
+	 * cell as many spans as it is wide puts each packed row on a grid row of its own. A grid with
+	 * fixed columns, as the punctuation grid has, cannot hold the faces, which differ in width from
+	 * the emoji and from one another. The span sizes change with every page, so they are set on
+	 * every call, not only when the layout toggles.
 	 */
-	private void updatePunctuationGrid(boolean useGrid) {
-		if (mView == null || useGrid == isPunctuationGrid) {
+	private void updateLayout(boolean useGrid, boolean emojiPage) {
+		if (mView == null) {
 			return;
 		}
+
+		final boolean changed = useGrid != isPunctuationGrid || emojiPage != isEmojiPage;
+		if (emojiPage) {
+			updateEmojiPageSpans(changed);
+		}
+		if (!changed) {
+			return;
+		}
+
 		isPunctuationGrid = useGrid;
+		isEmojiPage = emojiPage;
 		mSuggestionsAdapter.setGridMode(useGrid, computeGridHeight() / 2);
+		mSuggestionsAdapter.setPageRowHeight(emojiPage ? computeGridHeight() / 2 : 0);
 
 		android.view.ViewGroup.LayoutParams lp = mView.getLayoutParams();
 		if (useGrid) {
@@ -396,6 +625,10 @@ public class SuggestionsBar {
 			// Yellow scrollbar on the right (matches the highlight color) while the grid is showing.
 			mView.setVerticalScrollBarEnabled(true);
 			mView.setScrollbarFadingEnabled(false);
+		} else if (emojiPage) {
+			// Two rows, always all on screen, so no scrollbar.
+			lp.height = computeGridHeight();
+			mView.setVerticalScrollBarEnabled(false);
 		} else {
 			mView.setLayoutManager(new LinearLayoutManager(mView.getContext(), RecyclerView.HORIZONTAL, false));
 			lp.height = android.view.ViewGroup.LayoutParams.MATCH_PARENT;
@@ -406,6 +639,38 @@ public class SuggestionsBar {
 		// Poke the main view so the keyboard grows/shrinks to fit one vs two rows. Deferred so it
 		// runs after the current layout pass.
 		displayHandler.post(punctuationMainView::render);
+	}
+
+
+	/**
+	 * KT9 fork: the emoji page's grid (see updateLayout): one span per pixel of the strip, and each
+	 * cell as many spans as it is wide. A new layout manager only when there is none of the right
+	 * span count; otherwise the cached spans are dropped, because the page's cells have changed.
+	 */
+	private void updateEmojiPageSpans(boolean layoutChanged) {
+		if (mView == null) {
+			return;
+		}
+
+		final int spans = Math.max(1, pageSpanCount);
+		RecyclerView.LayoutManager current = mView.getLayoutManager();
+		GridLayoutManager grid;
+		if (layoutChanged || !(current instanceof GridLayoutManager) || ((GridLayoutManager) current).getSpanCount() != spans) {
+			grid = new GridLayoutManager(mView.getContext(), spans, RecyclerView.VERTICAL, false);
+			mView.setLayoutManager(grid);
+		} else {
+			grid = (GridLayoutManager) current;
+		}
+
+		final int[] widths = pageCellWidths;
+		GridLayoutManager.SpanSizeLookup lookup = new GridLayoutManager.SpanSizeLookup() {
+			@Override
+			public int getSpanSize(int position) {
+				return position < widths.length ? Math.max(1, Math.min(spans, widths[position])) : spans;
+			}
+		};
+		grid.setSpanSizeLookup(lookup);
+		lookup.invalidateSpanIndexCache();
 	}
 
 
@@ -514,8 +779,9 @@ public class SuggestionsBar {
 		}
 
 		mSuggestionsAdapter.resetItems(selectedIndex);
-		// KT9 fork: never scroll the punctuation grid (all characters are visible; scrolling shifts them).
-		if (isVisible && selectedIndex > 0 && !isPunctuationGrid) {
+		// KT9 fork: never scroll the punctuation grid (all characters are visible; scrolling shifts them),
+		// nor an emoji page, which is always all on screen.
+		if (isVisible && selectedIndex > 0 && !isPunctuationGrid && !isEmojiPage) {
 			mView.scrollToPosition(selectedIndex);
 		}
 	}
@@ -646,6 +912,12 @@ public class SuggestionsBar {
 		// while the highlight moves among them, and only when the selected row falls outside the viewport
 		// do we scroll, snapping a whole row to the top. This avoids the per-move nudge/jitter and never
 		// leaves a row half-shown (which used to make the highlight look deselected).
+		// KT9 fork: an emoji page is always all on screen (two rows, both visible), so it never scrolls.
+		if (isEmojiPage) {
+			lastScrollIndex = selectedIndex;
+			return;
+		}
+
 		if (isPunctuationGrid && mView.getLayoutManager() instanceof GridLayoutManager) {
 			GridLayoutManager glm = (GridLayoutManager) mView.getLayoutManager();
 			int cols = glm.getSpanCount();
