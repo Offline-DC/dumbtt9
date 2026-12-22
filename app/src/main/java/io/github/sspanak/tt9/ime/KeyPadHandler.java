@@ -74,6 +74,11 @@ abstract class KeyPadHandler extends UiHandler {
 		// including the passthrough check below, since the whole point is that they keep working
 		// while the slide is out and TT9 is otherwise standing aside.
 		if (fnKeyLayer.isModifier(keyCode)) {
+			// ... except in the factory's own test app: its KeyBoard test has to see Fn and Shift
+			// itself, or those two boxes can never light (see inFactoryTest()).
+			if (inFactoryTest()) {
+				return false;
+			}
 			fnKeyLayer.onModifierDown(keyCode);
 			return true; // swallow it: to the app it is a stray gamepad button
 		}
@@ -253,7 +258,7 @@ abstract class KeyPadHandler extends UiHandler {
 		// KT9 fork: mirror of the Fn/Shift handling in onKeyDown. The modifiers are sticky, so the
 		// release does nothing but get swallowed -- state is toggled on the way DOWN.
 		if (fnKeyLayer.isModifier(keyCode)) {
-			return true;
+			return !inFactoryTest(); // the factory's KeyBoard test gets the release too
 		}
 		if (fnKeyLayer.consumesUp(keyCode)) {
 			return true;
@@ -413,6 +418,25 @@ abstract class KeyPadHandler extends UiHandler {
 		lastNumKeyCode = 0;
 		lastKeyCode = 0;
 	}
+
+
+	/**
+	 * KT9 fork: true while the screen in front belongs to the factory's own test app (test mode,
+	 * *#*#8#*#*). Its KeyBoard test lights a box for every key it receives, Fn and Shift included
+	 * (as BUTTON_3 / BUTTON_4). Swallowed here, those two boxes never lit and the factory could
+	 * not pass the keyboard on any phone (factory report + Dom, 2026-12-22). There is nothing to
+	 * type into on those pages, so standing aside costs nothing.
+	 *
+	 * Checked on a HIT 2026-12-22: with the KeyBoard test open, the field we are started on carries
+	 * this package name (inputType 0, no text box). Only ever asked for the two modifier keys, which
+	 * FnKeyLayer recognises on the HIT alone, so no other phone reaches this.
+	 */
+	private boolean inFactoryTest() {
+		EditorInfo field = getCurrentInputEditorInfo();
+		return field != null && FACTORY_TEST_PACKAGE.equals(field.packageName);
+	}
+
+	private static final String FACTORY_TEST_PACKAGE = "com.along.factorytest";
 
 
 	private boolean debounceKey(int keyCode, KeyEvent event) {
